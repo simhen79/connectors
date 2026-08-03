@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signUp } from "@/lib/auth-client";
+import { followOAuthRedirect } from "@/lib/oauth-redirect";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -28,13 +29,16 @@ export function SignUpForm({ redirectTo }: { redirectTo: string }) {
     setPending(true);
     setError(null);
 
-    const { error } = await signUp.email({ name, email, password });
+    const { data, error } = await signUp.email({ name, email, password });
 
     if (error) {
       setError(error.message ?? "Could not create your account.");
       setPending(false);
       return;
     }
+
+    // Same as sign-in: an account created mid-authorization resumes that flow.
+    if (followOAuthRedirect(data)) return;
 
     // No router.refresh() here: push already fetches the destination fresh, and
     // refreshing on top of it runs the destination twice, concurrently. On

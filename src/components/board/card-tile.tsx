@@ -4,7 +4,7 @@ import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { AlignLeft, MoreHorizontal, Trash2 } from "lucide-react";
 import type { Card } from "@/lib/db/schema";
-import type { OrgMember } from "@/lib/members";
+import type { OrgMember } from "@/lib/services/members";
 import { cn } from "@/lib/utils";
 import { initialsOf } from "@/lib/initials";
 import { dueTone, formatDueDate, type DueTone } from "@/lib/due-date";

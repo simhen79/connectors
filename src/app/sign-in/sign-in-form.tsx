@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signIn } from "@/lib/auth-client";
+import { followOAuthRedirect } from "@/lib/oauth-redirect";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -27,7 +28,7 @@ export function SignInForm({ redirectTo }: { redirectTo: string }) {
     setPending(true);
     setError(null);
 
-    const { error } = await signIn.email({ email, password });
+    const { data, error } = await signIn.email({ email, password });
 
     if (error) {
       // The server's message is the useful one — "Invalid email or password"
@@ -36,6 +37,10 @@ export function SignInForm({ redirectTo }: { redirectTo: string }) {
       setPending(false);
       return;
     }
+
+    // Signing in *during* an OAuth authorization: resume that flow rather than
+    // dropping the user on the board and stranding the connector mid-connect.
+    if (followOAuthRedirect(data)) return;
 
     // See the note in sign-up-form.tsx: push alone, never push + refresh.
     router.push(redirectTo);

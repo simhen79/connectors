@@ -1,6 +1,6 @@
 import { can, requireOrg } from "@/lib/authz";
 import { getBoard } from "@/lib/board";
-import { listOrgMembers } from "@/lib/members";
+import { listOrgMembers } from "@/lib/services/members";
 import { Board } from "@/components/board/board";
 
 export default async function BoardPage() {

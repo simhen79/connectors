@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import type { OrgMember } from "@/lib/members";
+import type { OrgMember } from "@/lib/services/members";
 import type { Role } from "@/lib/authz";
 import { initialsOf } from "@/lib/initials";
 import { changeMemberRole, removeMember } from "@/app/(app)/members/actions";

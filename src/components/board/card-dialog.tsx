@@ -4,7 +4,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Trash2 } from "lucide-react";
 import type { Card } from "@/lib/db/schema";
-import type { OrgMember } from "@/lib/members";
+import type { OrgMember } from "@/lib/services/members";
 import { initialsOf } from "@/lib/initials";
 import { toDateInputValue } from "@/lib/due-date";
 import { updateCard, type CardPatch } from "@/app/(app)/board/actions";

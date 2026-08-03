@@ -5,7 +5,7 @@ import { useDroppable } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
 import type { BoardList } from "@/lib/board";
-import type { OrgMember } from "@/lib/members";
+import type { OrgMember } from "@/lib/services/members";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,

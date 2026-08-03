@@ -28,7 +28,7 @@ Done already in place.
 | --- | --- | --- |
 | `POSTGRES_URL` | Database connection. Matches `docker-compose.yml`. | The app still boots and says what to add. |
 | `BETTER_AUTH_SECRET` | Signs session cookies. Any 32 random bytes. | Same — a notice, not a stack trace. |
-| `BETTER_AUTH_URL` | Base URL for auth callbacks. | Defaults to `http://localhost:3000`. |
+| `BETTER_AUTH_URL` | Base URL for auth callbacks, and the origin the MCP connector advertises. | Auth defaults to `http://localhost:3000`; **the MCP connector stops working** — see below. |
 
 Generate a secret with:
 
@@ -74,7 +74,9 @@ src/
 └── lib/
     ├── authz.ts         requireOrg / requireRole / can — the security boundary
     ├── board.ts         queries, tenancy guards, position writes
-    └── ordering.ts      position maths
+    ├── ordering.ts      position maths
+    ├── services/        the rules — shared by the UI and the MCP server
+    └── mcp/             tool definitions built on those services
 ```
 
 **Authorization is server-side.** Every server action and every page that
@@ -97,6 +99,56 @@ gap and rewrites that list's positions as clean multiples of 1000.
 | Generate & revoke invite links | ✅ | ✅ | ❌ |
 | Remove members, change roles | ✅ | ✅ | ❌ |
 | Rename or delete the organisation | ✅ | ❌ | ❌ |
+
+## The MCP server / Claude connector
+
+The app is also a remote MCP server at **`https://<your-domain>/mcp`**. Paste that
+URL into Claude as a custom connector and it handles the rest: it registers
+itself, sends you here to sign in and approve, and comes back with a token.
+
+Every tool acts **as the signed-in user**. There is no service account and no way
+to widen a grant: an agent is bound by the same role matrix as the browser,
+because both call the same functions in `src/lib/services/`. A member's agent
+cannot delete a list, for the same reason a member cannot.
+
+### The pieces
+
+| Path | What it is |
+| --- | --- |
+| `/mcp` | The MCP endpoint. Streamable HTTP, stateless JSON. Answers an unauthenticated call with `401` + `WWW-Authenticate`, which is how a client discovers where to log in. |
+| `/.well-known/oauth-protected-resource/mcp` | RFC 9728. Says which authorization server guards `/mcp`. |
+| `/.well-known/oauth-authorization-server/api/auth` | RFC 8414. Better Auth serves the same document under `/api/auth/…`; this is the path-inserted form a spec-compliant client tries first. |
+| `/consent` | Where a human approves the request. |
+| `/settings/connections` | Every connected client, and the button that cuts one off. |
+
+Scopes: `board:read` gates the connection, `board:write` gates every tool that
+changes anything — so a read-only grant still connects and still works.
+
+### Before you deploy
+
+**Set `BETTER_AUTH_URL` to your real domain.** OAuth binds each token to the exact
+URL the client asked for, and the discovery document must advertise that same
+string. Without it the app falls back to Vercel's per-deployment hostname, which
+changes on every push — so a connector added against your custom domain gets an
+identifier that doesn't match, and fails at discovery. `/settings/connections`
+says so in red if you forget.
+
+### Trying it without Claude
+
+```bash
+npx @modelcontextprotocol/inspector
+```
+
+Point it at `https://<your-domain>/mcp`, pick OAuth, and it will walk the same
+flow. Locally, `http://localhost:3000/mcp` works too.
+
+### Disconnecting
+
+`/settings/connections` → **Disconnect** revokes the client's refresh tokens,
+drops its stored access tokens and deletes the consent, so it has to ask again.
+An access token already in flight is a signed JWT verified against the JWKS
+without a database read, so it stays valid until it expires — within the hour.
+Revoking the refresh token is what makes that hour the end of it.
 
 ## Deploying to Vercel
 
@@ -122,10 +174,13 @@ Preview):
 | `BETTER_AUTH_SECRET` | 32 random bytes, base64. Generate it once and keep it — rotating it signs everyone out |
 | `BETTER_AUTH_URL` | Your production origin, e.g. `https://lanes.example.com` |
 
-`BETTER_AUTH_URL` is optional on preview deployments: when it isn't set the app
-falls back to `VERCEL_URL`, so each preview signs in against its own hostname.
-Set it explicitly in Production so a custom domain is used rather than the
-`*.vercel.app` one.
+`BETTER_AUTH_URL` is **required in Production** — not merely recommended. Sign-in
+works without it, because the app falls back to `VERCEL_URL` and each preview
+signs in against its own hostname. The MCP connector does not: OAuth binds every
+token to the exact URL the client asked for, and `VERCEL_URL` is a different
+hostname on every deploy, so a connector added against your custom domain would
+be handed an identifier that never matches. Leave it unset on Preview if you
+like; set it in Production.
 
 **3. Migrations run themselves on deploy.** The `build` script is
 `pnpm db:migrate && next build`, and Vercel runs your build script, so every
@@ -186,3 +241,7 @@ on a fresh deployment.
 Labels, comments, attachments, checklists, card archive, activity feed,
 real-time updates, email delivery, payments. Two people on one board see each
 other's changes on refresh, not live.
+
+On the connector: no per-organisation grant — a connection reaches every board
+you're a member of, and a tool call picks between them with `organizationId`.
+No MCP resources or prompts either; tools only.

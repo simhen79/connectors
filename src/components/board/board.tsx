@@ -17,7 +17,7 @@ import { arrayMove, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import { toast } from "sonner";
 import { Plus } from "lucide-react";
 import type { BoardList } from "@/lib/board";
-import type { OrgMember } from "@/lib/members";
+import type { OrgMember } from "@/lib/services/members";
 import type { Card } from "@/lib/db/schema";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

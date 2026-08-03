@@ -2,7 +2,7 @@ import { and, desc, eq, gt, isNull } from "drizzle-orm";
 import { can, requireOrg } from "@/lib/authz";
 import { db } from "@/lib/db";
 import { inviteLink, organization } from "@/lib/db/schema";
-import { listOrgMembers } from "@/lib/members";
+import { listOrgMembers } from "@/lib/services/members";
 import { MembersTable } from "@/components/members/members-table";
 import { InvitePanel, type LiveLink } from "@/components/members/invite-panel";
 
