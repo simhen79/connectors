@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import {
   closestCorners,
   DndContext,
@@ -65,10 +65,14 @@ export function Board({
 }) {
   // Local state gives instant feedback while dragging; the server stays the
   // source of truth, so re-sync whenever revalidatePath sends new props down.
+  // Adjusting during render rather than in an effect means the board never
+  // paints one frame of stale order after a mutation.
   const [lists, setLists] = useState(serverLists);
-  useEffect(() => {
+  const [syncedFrom, setSyncedFrom] = useState(serverLists);
+  if (syncedFrom !== serverLists) {
+    setSyncedFrom(serverLists);
     setLists(serverLists);
-  }, [serverLists]);
+  }
 
   const [activeCard, setActiveCard] = useState<Card | null>(null);
   const snapshot = useRef<BoardList[] | null>(null);

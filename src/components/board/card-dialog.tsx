@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { Trash2 } from "lucide-react";
 import type { Card } from "@/lib/db/schema";
@@ -62,11 +62,13 @@ export function CardDialog({
   // One dialog driven by id, so re-seed the fields whenever it opens on a
   // different card. Every field is controlled — an uncontrolled input whose
   // defaultValue changes underneath it silently keeps the old card's value.
-  useEffect(() => {
+  const [seededFrom, setSeededFrom] = useState(card);
+  if (seededFrom !== card) {
+    setSeededFrom(card);
     setTitle(card?.title ?? "");
     setDescription(card?.description ?? "");
     setDue(toDateInputValue(card?.dueDate ?? null));
-  }, [card]);
+  }
 
   if (!card) return null;
 

@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { Check, Copy, Link2 } from "lucide-react";
 import type { Role } from "@/lib/authz";
+import { useHydrated } from "@/lib/use-hydrated";
 import { generateInviteLink, revokeInviteLink } from "@/app/(app)/members/invite-actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -29,15 +30,13 @@ export function InvitePanel({
 }) {
   const [role, setRole] = useState<Role>(initialLink?.role ?? "member");
   const [link, setLink] = useState<LiveLink | null>(initialLink);
-  const [origin, setOrigin] = useState("");
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
 
   // Built from the browser's own origin, so there is no APP_URL env var to
   // drift out of sync between localhost and a deployment.
-  useEffect(() => setOrigin(window.location.origin), []);
-
-  const url = link && origin ? `${origin}/join/${link.token}` : "";
+  const hydrated = useHydrated();
+  const url = link && hydrated ? `${window.location.origin}/join/${link.token}` : "";
 
   async function onGenerate() {
     setBusy(true);

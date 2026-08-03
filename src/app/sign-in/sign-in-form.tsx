@@ -37,8 +37,8 @@ export function SignInForm({ redirectTo }: { redirectTo: string }) {
       return;
     }
 
+    // See the note in sign-up-form.tsx: push alone, never push + refresh.
     router.push(redirectTo);
-    router.refresh();
   }
 
   return (

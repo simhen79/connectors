@@ -36,8 +36,10 @@ export function SignUpForm({ redirectTo }: { redirectTo: string }) {
       return;
     }
 
+    // No router.refresh() here: push already fetches the destination fresh, and
+    // refreshing on top of it runs the destination twice, concurrently. On
+    // /join/[token] that meant two requests both deciding to add the member.
     router.push(redirectTo);
-    router.refresh();
   }
 
   return (

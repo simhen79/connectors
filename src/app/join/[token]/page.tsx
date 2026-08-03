@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { inviteLink, member, organization } from "@/lib/db/schema";
@@ -34,8 +34,10 @@ export default async function JoinPage({
       id: inviteLink.id,
       organizationId: inviteLink.organizationId,
       role: inviteLink.role,
-      expiresAt: inviteLink.expiresAt,
       revokedAt: inviteLink.revokedAt,
+      // Let the database do the comparison. Reading the clock during render is
+      // impure, and the database's clock is the one that stamped `expiresAt`.
+      isExpired: sql<boolean>`${inviteLink.expiresAt} <= now()`,
       orgName: organization.name,
     })
     .from(inviteLink)
@@ -50,7 +52,7 @@ export default async function JoinPage({
   if (link.revokedAt) {
     return <JoinProblem title="This invite link has been revoked." detail="Ask whoever shared it for a new one." />;
   }
-  if (link.expiresAt.getTime() <= Date.now()) {
+  if (link.isExpired) {
     return <JoinProblem title="This invite link has expired." detail="Invite links last seven days. Ask for a fresh one." />;
   }
 
@@ -62,19 +64,30 @@ export default async function JoinPage({
     redirect(`/sign-up?redirect=${encodeURIComponent(`/join/${token}`)}`);
   }
 
-  const [existing] = await db
-    .select({ id: member.id })
-    .from(member)
-    .where(
-      and(
-        eq(member.organizationId, link.organizationId),
-        eq(member.userId, session.user.id),
-      ),
-    )
-    .limit(1);
+  // "Am I already a member?" then "add me" is a read-modify-write, and this
+  // route can be hit twice at once (a prefetch alongside the real navigation,
+  // or an impatient second click). Both requests would see no membership and
+  // both would add one. The advisory lock serialises them per user-and-org, so
+  // the second request waits and then sees the first one's row.
+  const lockKey = `join:${link.organizationId}:${session.user.id}`;
 
-  // Re-clicking your own link should land you on the board, not throw.
-  if (!existing) {
+  await db.transaction(async (tx) => {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`);
+
+    const [existing] = await tx
+      .select({ id: member.id })
+      .from(member)
+      .where(
+        and(
+          eq(member.organizationId, link.organizationId),
+          eq(member.userId, session.user.id),
+        ),
+      )
+      .limit(1);
+
+    // Re-clicking your own link should land you on the board, not throw.
+    if (existing) return;
+
     await auth.api.addMember({
       body: {
         userId: session.user.id,
@@ -83,7 +96,7 @@ export default async function JoinPage({
         organizationId: link.organizationId,
       },
     });
-  }
+  });
 
   // The joining user's session already exists, so feature 04's
   // `session.create.before` hook won't fire. Without this they land on

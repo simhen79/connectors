@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { AlignLeft, MoreHorizontal, Trash2 } from "lucide-react";
@@ -9,6 +8,7 @@ import type { OrgMember } from "@/lib/members";
 import { cn } from "@/lib/utils";
 import { initialsOf } from "@/lib/initials";
 import { dueTone, formatDueDate, type DueTone } from "@/lib/due-date";
+import { useHydrated } from "@/lib/use-hydrated";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -39,12 +39,10 @@ export function CardFace({
   onOpen?: () => void;
 }) {
   // "Is this overdue?" depends on the clock and the timezone, which differ
-  // between the server render and the browser. Start neutral and colour it in
-  // after mount, so hydration always matches.
-  const [tone, setTone] = useState<DueTone>("upcoming");
-  useEffect(() => {
-    if (card.dueDate) setTone(dueTone(card.dueDate));
-  }, [card.dueDate]);
+  // between the server render and the browser. Stay neutral until hydrated, so
+  // both renders agree, then colour it in from the viewer's own clock.
+  const hydrated = useHydrated();
+  const tone: DueTone = hydrated && card.dueDate ? dueTone(card.dueDate) : "upcoming";
 
   // A plain card stays plain: nothing renders unless it has been set.
   const hasMeta = Boolean(card.description || card.dueDate || assignee);
