@@ -1,0 +1,24 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app
+      POSTGRES_DB: app
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+volumes:
+  pgdata:
+
+networks:
+  # Pinned to a subnet outside Docker's default address pools. Machines with a
+  # lot of leftover compose networks exhaust those pools, and the failure looks
+  # like "all predefined address pools have been fully subnetted" rather than
+  # anything to do with this app. Remove this block and Docker picks its own.
+  default:
+    ipam:
+      config:
+        - subnet: 10.99.0.0/24
