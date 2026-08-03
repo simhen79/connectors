@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import type { ActionResult } from "@/lib/actions";
+import { seedStarterLists } from "@/lib/board";
 
 /**
  * Better Auth rejects duplicate slugs. A short random suffix is cheaper than a
@@ -42,6 +43,9 @@ export async function createOrganisation(name: string): Promise<ActionResult> {
       error: error instanceof Error ? error.message : "Could not create the organisation.",
     };
   }
+
+  // A new org must never open on an empty board.
+  await seedStarterLists(organizationId);
 
   await auth.api.setActiveOrganization({
     body: { organizationId },
