@@ -50,5 +50,30 @@ export const card = pgTable(
   (t) => [index("card_list_idx").on(t.listId)],
 );
 
+/**
+ * Better Auth's own `invitation` is tied to a specific email address, which is
+ * the more secure design and the wrong one for an open shareable link. Its
+ * table stays in the schema, unused — deleting it means fighting the CLI on
+ * every regeneration.
+ */
+export const inviteLink = pgTable("invite_link", {
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => crypto.randomUUID()),
+  organizationId: text("organization_id")
+    .notNull()
+    .references(() => organization.id, { onDelete: "cascade" }),
+  token: text("token").notNull().unique(),
+  /** "admin" | "member" — never "owner". Validated server-side, not here. */
+  role: text("role").notNull(),
+  createdBy: text("created_by")
+    .notNull()
+    .references(() => user.id),
+  expiresAt: timestamp("expires_at").notNull(),
+  revokedAt: timestamp("revoked_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
 export type List = typeof list.$inferSelect;
 export type Card = typeof card.$inferSelect;
+export type InviteLink = typeof inviteLink.$inferSelect;

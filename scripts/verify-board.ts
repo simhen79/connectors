@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { card, list, member, organization, user } from "@/lib/db/schema";
+import { card, inviteLink, list, member, organization, user } from "@/lib/db/schema";
 import {
   assertCardInOrg,
   assertListInOrg,
@@ -42,7 +42,7 @@ async function main() {
 
   // Start from a clean slate so a failed run doesn't poison the next one.
   await db.delete(organization).where(inArray(organization.id, ["verify-org-a", "verify-org-b"]));
-  await db.delete(user).where(eq(user.id, "verify-user"));
+  await db.delete(user).where(inArray(user.id, ["verify-user", "verify-creator"]));
 
   // Two throwaway orgs, so tenancy is verified with real rows rather than assumed.
   const [orgA] = await db
@@ -60,6 +60,18 @@ async function main() {
       id: "verify-user",
       name: "Verify User",
       email: "verify@demo.test",
+      emailVerified: false,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    })
+    .returning();
+
+  const [creator] = await db
+    .insert(user)
+    .values({
+      id: "verify-creator",
+      name: "Verify Creator",
+      email: "verify-creator@demo.test",
       emailVerified: false,
       createdAt: new Date(),
       updatedAt: new Date(),
@@ -193,11 +205,27 @@ async function main() {
     orphanCard,
   );
 
+  // createdBy has no cascade, so the link is attributed to a user who survives
+  // the deletion above.
+  await db.insert(inviteLink).values({
+    id: "verify-invite",
+    organizationId: orgA.id,
+    token: "verify-invite-token",
+    role: "member",
+    createdBy: creator.id,
+    expiresAt: new Date(Date.now() + 86_400_000),
+  });
+
   await db.delete(organization).where(eq(organization.id, orgA.id));
   const listsLeft = await db.select().from(list).where(eq(list.organizationId, orgA.id));
   const cardsLeft = await db.select().from(card).where(eq(card.listId, todo.id));
+  const linksLeft = await db
+    .select()
+    .from(inviteLink)
+    .where(eq(inviteLink.organizationId, orgA.id));
   check("deleting an org removes its lists", listsLeft.length === 0, listsLeft.length);
   check("deleting an org removes its cards", cardsLeft.length === 0, cardsLeft.length);
+  check("deleting an org removes its invite links", linksLeft.length === 0, linksLeft.length);
 
   // Clean up the second throwaway org.
   await db.delete(organization).where(eq(organization.id, orgB.id));
@@ -205,6 +233,7 @@ async function main() {
     .select()
     .from(organization)
     .where(and(eq(organization.id, orgB.id)));
+  await db.delete(user).where(eq(user.id, creator.id));
   check("throwaway data removed", leftovers.length === 0);
 
   console.log(failures === 0 ? "\nALL CHECKS PASSED\n" : `\n${failures} CHECK(S) FAILED\n`);
