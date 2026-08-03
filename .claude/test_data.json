@@ -1,0 +1,19 @@
+{
+  "note": "Reusable demo accounts for Playwright runs. Do not invent new users per test — sign in with these. Passwords are throwaway; this database is local only.",
+  "users": {
+    "owner": {
+      "name": "Leon Demo",
+      "email": "you@demo.test",
+      "password": "lanes-demo-2026"
+    },
+    "invitee": {
+      "name": "Sam Demo",
+      "email": "sam@demo.test",
+      "password": "lanes-demo-2026"
+    }
+  },
+  "organisations": {
+    "primary": "Acme",
+    "secondary": "Beta Co"
+  }
+}

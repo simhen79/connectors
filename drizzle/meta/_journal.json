@@ -15,6 +15,13 @@
       "when": 1785758918573,
       "tag": "0001_simple_rawhide_kid",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1785759087848,
+      "tag": "0002_slim_pet_avengers",
+      "breakpoints": true
     }
   ]
 }
