@@ -107,6 +107,11 @@ its **pooled** connection string, the one that goes through pgBouncer or an
 equivalent pooler. Every warm serverless instance keeps its own connection pool,
 and a direct connection string runs the database out of connections under load.
 
+Providers hand you a URL ending in `?sslmode=require`. Change that to
+`?sslmode=verify-full`. It is what `pg` already does with `require` today, and
+writing it explicitly silences a deprecation warning that otherwise shows up in
+your Vercel logs as an error on every cold start.
+
 **2. Set the environment variables** in the Vercel project (Production and
 Preview):
 
@@ -121,17 +126,39 @@ falls back to `VERCEL_URL`, so each preview signs in against its own hostname.
 Set it explicitly in Production so a custom domain is used rather than the
 `*.vercel.app` one.
 
-**3. Run the migrations against that database.** Vercel does not run them for
-you, and the build deliberately doesn't either — a build step that migrates will
-race itself the moment two deploys overlap. Point `POSTGRES_URL` at the hosted
-database locally (use the **direct**, non-pooled string for this; migrations and
-poolers disagree about prepared statements) and run:
+**3. Run the migrations against that database — this is the step people miss.**
+Vercel does not run them for you, and the build deliberately doesn't either: a
+build step that migrates races itself the moment two deploys overlap. Skip this
+and the app deploys fine, then fails on the first sign-in with
+`relation "user" does not exist` (Postgres error `42P01`), because the database
+is reachable but empty.
 
-```bash
-pnpm db:migrate
+Run it from your machine, pointing at the hosted database. Use the **direct**,
+non-pooled connection string here — poolers in transaction mode break the DDL
+and advisory locks that migrations rely on:
+
+```powershell
+# PowerShell
+$env:POSTGRES_URL="postgresql://…direct-connection-string…"; pnpm db:migrate
 ```
 
-Do this before the first deploy, and after any deploy that adds a migration.
+```bash
+# bash / zsh
+POSTGRES_URL="postgresql://…direct-connection-string…" pnpm db:migrate
+```
+
+The variable set in the shell wins over `.env`, so this does not touch your
+local database. Do it before the first deploy, and again after any deploy that
+adds a migration.
+
+Verify it worked:
+
+```powershell
+$env:POSTGRES_URL="postgresql://…direct-connection-string…"; pnpm db:studio
+```
+
+You should see `user`, `session`, `account`, `verification`, `organization`,
+`member`, `invitation`, `list`, `card` and `invite_link`.
 
 **4. Deploy.** No build-time database access is needed — every page is rendered
 per request, so a build with no reachable database still succeeds.
