@@ -8,6 +8,7 @@ import { SetupNoticeIfMisconfigured } from "@/components/setup-notice";
 import { NavLink } from "@/components/nav-link";
 import { OrgSwitcher } from "@/components/org-switcher";
 import { UserMenu } from "@/components/user-menu";
+import { Toaster } from "@/components/ui/sonner";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const notice = SetupNoticeIfMisconfigured();
@@ -43,7 +44,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </div>
       </header>
 
-      <div className="flex flex-1 flex-col">{children}</div>
+      <div className="flex flex-1 flex-col overflow-hidden">{children}</div>
+      <Toaster position="bottom-right" />
     </div>
   );
 }

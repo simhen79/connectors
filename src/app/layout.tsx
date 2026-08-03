@@ -2,8 +2,11 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 
+// shadcn's globals.css maps Tailwind's font-sans to `--font-sans`. Naming this
+// anything else leaves that variable undefined and the whole app silently
+// renders in the serif fallback.
 const geistSans = Geist({
-  variable: "--font-geist-sans",
+  variable: "--font-sans",
   subsets: ["latin"],
 });
 

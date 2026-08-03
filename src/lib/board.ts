@@ -3,7 +3,12 @@ import "server-only";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { card, list, member, type Card, type List } from "@/lib/db/schema";
-import { POSITION_STEP, rebalancedPositions } from "@/lib/ordering";
+import {
+  needsRebalance,
+  positionBetween,
+  POSITION_STEP,
+  rebalancedPositions,
+} from "@/lib/ordering";
 
 export type BoardList = List & { cards: Card[] };
 
@@ -85,6 +90,48 @@ export async function seedStarterLists(orgId: string): Promise<void> {
       position: (i + 1) * POSITION_STEP,
     })),
   );
+}
+
+/**
+ * Puts a card at `targetIndex` of `targetListId`, in one UPDATE of one row.
+ *
+ * The caller supplies an index, never a position — the browser says *where* the
+ * card landed and this decides *what number that means*. Ids must already have
+ * been laundered through the assert helpers above.
+ */
+export async function placeCardAt(
+  cardId: string,
+  targetListId: string,
+  targetIndex: number,
+): Promise<void> {
+  const siblingsOf = async () =>
+    (
+      await db
+        .select()
+        .from(card)
+        .where(eq(card.listId, targetListId))
+        .orderBy(asc(card.position), asc(card.createdAt))
+    )
+      // Excluding self is what makes a same-list reorder land on the index the
+      // user actually sees; without it a card moved down its own list lands one
+      // slot short.
+      .filter((c) => c.id !== cardId);
+
+  let siblings = await siblingsOf();
+  let prev = siblings[targetIndex - 1]?.position;
+  let next = siblings[targetIndex]?.position;
+
+  if (needsRebalance(prev, next)) {
+    await rebalanceList(targetListId);
+    siblings = await siblingsOf();
+    prev = siblings[targetIndex - 1]?.position;
+    next = siblings[targetIndex]?.position;
+  }
+
+  await db
+    .update(card)
+    .set({ listId: targetListId, position: positionBetween(prev, next) })
+    .where(eq(card.id, cardId));
 }
 
 /**

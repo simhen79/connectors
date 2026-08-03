@@ -1,11 +1,12 @@
 import "dotenv/config";
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { card, list, member, organization, user } from "@/lib/db/schema";
 import {
   assertCardInOrg,
   assertListInOrg,
   getBoard,
+  placeCardAt,
   rebalanceList,
   seedStarterLists,
 } from "@/lib/board";
@@ -38,6 +39,10 @@ async function main() {
   check("insert between -> midpoint", positionBetween(1000, 2000) === 1500);
   check("needsRebalance false for a wide gap", needsRebalance(1000, 2000) === false);
   check("needsRebalance true for a closed gap", needsRebalance(1000, 1000.00001) === true);
+
+  // Start from a clean slate so a failed run doesn't poison the next one.
+  await db.delete(organization).where(inArray(organization.id, ["verify-org-a", "verify-org-b"]));
+  await db.delete(user).where(eq(user.id, "verify-user"));
 
   // Two throwaway orgs, so tenancy is verified with real rows rather than assumed.
   const [orgA] = await db
@@ -142,6 +147,42 @@ async function main() {
     reread.map((c) => c.position),
   );
   check("POSITION_STEP is 1000", POSITION_STEP === 1000);
+
+  console.log("\nfifty consecutive drops between the same two cards");
+  // The real failure mode: halving the same gap over and over until float64
+  // runs out of room and two rows share a position.
+  await db.insert(card).values({
+    id: "verify-card-4",
+    listId: todo.id,
+    title: "Traveller",
+    position: 4000,
+  });
+  for (let i = 0; i < 50; i++) {
+    // Always drop it back between the same two neighbours (index 1).
+    await placeCardAt("verify-card-4", todo.id, 1);
+  }
+  const afterFifty = await db
+    .select()
+    .from(card)
+    .where(eq(card.listId, todo.id))
+    .orderBy(asc(card.position), asc(card.createdAt));
+  const positions = afterFifty.map((c) => c.position);
+  check(
+    "order is intact after 50 drops",
+    afterFifty.map((c) => c.title).join(",") === "First,Traveller,Second,Third",
+    afterFifty.map((c) => c.title),
+  );
+  check(
+    "no two cards share a position",
+    new Set(positions).size === positions.length,
+    positions,
+  );
+  check(
+    "rebalance fired — gaps never collapsed",
+    positions.every((p, i) => i === 0 || p - positions[i - 1] > 0.0001),
+    positions,
+  );
+  await db.delete(card).where(eq(card.id, "verify-card-4"));
 
   console.log("\ncascades");
   await db.delete(user).where(eq(user.id, assignee.id));
