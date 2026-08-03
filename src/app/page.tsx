@@ -20,6 +20,10 @@ const CAPABILITIES = [
   },
 ];
 
+// The header changes with the session, and the setup notice must never be baked
+// into static HTML at build time — see the note in ./sign-in/page.tsx.
+export const dynamic = "force-dynamic";
+
 export default async function Home() {
   const notice = SetupNoticeIfMisconfigured();
   if (notice) return notice;

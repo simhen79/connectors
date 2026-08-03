@@ -5,7 +5,19 @@ import { eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { member } from "@/lib/db/schema";
 
+/**
+ * Vercel gives every deployment its own hostname, so a hard-coded
+ * BETTER_AUTH_URL only ever matches one of them. Prefer the explicit value
+ * (set it to your real domain in production), and fall back to whatever host
+ * this deployment happens to be on so preview builds sign in too.
+ */
+const baseURL =
+  process.env.BETTER_AUTH_URL ??
+  (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : undefined);
+
 export const auth = betterAuth({
+  baseURL,
+  trustedOrigins: baseURL ? [baseURL] : undefined,
   database: drizzleAdapter(db, { provider: "pg" }),
   // No email verification: this build has no mail provider, so requiring it
   // would lock every account out at the door. Sign-up logs you straight in.

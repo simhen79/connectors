@@ -97,12 +97,48 @@ gap and rewrites that list's positions as clean multiples of 1000.
 | Remove members, change roles | ✅ | ✅ | ❌ |
 | Rename or delete the organisation | ✅ | ❌ | ❌ |
 
-## Going to production
+## Deploying to Vercel
 
-Nothing in the code changes. Docker Compose is a local convenience: point
-`POSTGRES_URL` at a hosted Postgres and set `BETTER_AUTH_URL` to the deployed
-origin, both as environment variables on the host. Run `pnpm db:migrate` against
-that database once. You do not need to deploy a container for Postgres.
+Nothing in the code changes. Docker Compose is a local convenience — you do not
+deploy a container for Postgres.
+
+**1. Get a hosted Postgres** (Neon, Supabase, Vercel Postgres — anything). Use
+its **pooled** connection string, the one that goes through pgBouncer or an
+equivalent pooler. Every warm serverless instance keeps its own connection pool,
+and a direct connection string runs the database out of connections under load.
+
+**2. Set the environment variables** in the Vercel project (Production and
+Preview):
+
+| Key | Value |
+| --- | --- |
+| `POSTGRES_URL` | The pooled connection string |
+| `BETTER_AUTH_SECRET` | 32 random bytes, base64. Generate it once and keep it — rotating it signs everyone out |
+| `BETTER_AUTH_URL` | Your production origin, e.g. `https://lanes.example.com` |
+
+`BETTER_AUTH_URL` is optional on preview deployments: when it isn't set the app
+falls back to `VERCEL_URL`, so each preview signs in against its own hostname.
+Set it explicitly in Production so a custom domain is used rather than the
+`*.vercel.app` one.
+
+**3. Run the migrations against that database.** Vercel does not run them for
+you, and the build deliberately doesn't either — a build step that migrates will
+race itself the moment two deploys overlap. Point `POSTGRES_URL` at the hosted
+database locally (use the **direct**, non-pooled string for this; migrations and
+poolers disagree about prepared statements) and run:
+
+```bash
+pnpm db:migrate
+```
+
+Do this before the first deploy, and after any deploy that adds a migration.
+
+**4. Deploy.** No build-time database access is needed — every page is rendered
+per request, so a build with no reachable database still succeeds.
+
+If you set the environment variables *after* the first deploy, redeploy. Nothing
+is baked into static HTML, but the running instances only pick up new variables
+on a fresh deployment.
 
 ## Not in version one
 
