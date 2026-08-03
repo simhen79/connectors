@@ -5,7 +5,7 @@ import { desc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { card, list } from "@/lib/db/schema";
 import { can, requireOrg } from "@/lib/authz";
-import { assertCardInOrg, assertListInOrg, placeCardAt } from "@/lib/board";
+import { assertCardInOrg, assertListInOrg, isOrgMember, placeCardAt } from "@/lib/board";
 import { POSITION_STEP } from "@/lib/ordering";
 import type { ActionResult } from "@/lib/actions";
 
@@ -84,6 +84,83 @@ export async function updateCardTitle(cardId: string, title: string): Promise<Ac
   } catch (error) {
     return failure(error, "Could not rename the card.");
   }
+}
+
+export type CardPatch = {
+  title?: string;
+  description?: string | null;
+  assigneeId?: string | null;
+  /** `YYYY-MM-DD`, or null to clear. */
+  dueDate?: string | null;
+};
+
+/**
+ * Any org member may edit any card — that is the collaborative model and it
+ * matches the role matrix. There is no per-card ownership.
+ */
+export async function updateCard(cardId: string, patch: CardPatch): Promise<ActionResult> {
+  const ctx = await requireOrg();
+
+  try {
+    await assertCardInOrg(cardId, ctx.orgId);
+
+    const values: Partial<typeof card.$inferInsert> = {};
+
+    if (patch.title !== undefined) {
+      const trimmed = patch.title.trim();
+      if (!trimmed) return { ok: false, error: "A card needs a title." };
+      values.title = trimmed;
+    }
+
+    if (patch.description !== undefined) {
+      const trimmed = patch.description?.trim() ?? "";
+      // Empty means unset, not an empty string.
+      values.description = trimmed === "" ? null : trimmed;
+    }
+
+    if (patch.assigneeId !== undefined) {
+      if (patch.assigneeId === null) {
+        values.assigneeId = null;
+      } else {
+        // The id arrives from the client. Without this check any user id in the
+        // database could be assigned, putting a name and email from another org
+        // onto the card face.
+        if (!(await isOrgMember(patch.assigneeId, ctx.orgId))) {
+          return { ok: false, error: "That person isn't a member of this organisation." };
+        }
+        values.assigneeId = patch.assigneeId;
+      }
+    }
+
+    if (patch.dueDate !== undefined) {
+      values.dueDate = patch.dueDate === null ? null : parseDueDate(patch.dueDate);
+      if (patch.dueDate !== null && values.dueDate === null) {
+        return { ok: false, error: "That date isn't valid." };
+      }
+    }
+
+    if (Object.keys(values).length === 0) return { ok: true };
+
+    await db.update(card).set(values).where(eq(card.id, cardId));
+
+    revalidatePath("/board");
+    return { ok: true };
+  } catch (error) {
+    return failure(error, "Could not save the card.");
+  }
+}
+
+/**
+ * Parses `YYYY-MM-DD` as local midnight. `new Date("2026-08-03")` parses as UTC,
+ * which lands a day early for anyone west of Greenwich.
+ */
+function parseDueDate(value: string): Date | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return null;
+
+  const [, year, month, day] = match;
+  const date = new Date(Number(year), Number(month) - 1, Number(day));
+  return Number.isNaN(date.getTime()) ? null : date;
 }
 
 export async function deleteCard(cardId: string): Promise<ActionResult> {

@@ -5,6 +5,7 @@ import { useDroppable } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
 import type { BoardList } from "@/lib/board";
+import type { OrgMember } from "@/lib/members";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -17,16 +18,20 @@ import { CardTile } from "./card-tile";
 
 export function ListColumn({
   list,
+  members,
   canManageLists,
   onAddCard,
   onDeleteCard,
+  onOpenCard,
   onRenameList,
   onDeleteList,
 }: {
   list: BoardList;
+  members: OrgMember[];
   canManageLists: boolean;
   onAddCard: (listId: string, title: string) => void;
   onDeleteCard: (cardId: string) => void;
+  onOpenCard: (cardId: string) => void;
   onRenameList: (listId: string, name: string) => void;
   onDeleteList: (list: BoardList) => void;
 }) {
@@ -126,7 +131,13 @@ export function ListColumn({
         >
           <ul className="flex flex-col gap-2">
             {list.cards.map((card) => (
-              <CardTile key={card.id} card={card} onDelete={() => onDeleteCard(card.id)} />
+              <CardTile
+                key={card.id}
+                card={card}
+                assignee={members.find((m) => m.userId === card.assigneeId)}
+                onDelete={() => onDeleteCard(card.id)}
+                onOpen={() => onOpenCard(card.id)}
+              />
             ))}
           </ul>
         </SortableContext>

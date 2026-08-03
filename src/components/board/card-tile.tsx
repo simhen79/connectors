@@ -1,10 +1,16 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { MoreHorizontal, Trash2 } from "lucide-react";
+import { AlignLeft, MoreHorizontal, Trash2 } from "lucide-react";
 import type { Card } from "@/lib/db/schema";
+import type { OrgMember } from "@/lib/members";
 import { cn } from "@/lib/utils";
+import { initialsOf } from "@/lib/initials";
+import { dueTone, formatDueDate, type DueTone } from "@/lib/due-date";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -13,23 +19,70 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
+const DUE_STYLES = {
+  overdue: "border-destructive/30 bg-destructive/10 text-destructive",
+  today: "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400",
+  upcoming: "text-muted-foreground",
+} as const;
+
 export function CardFace({
   card,
+  assignee,
   dragging,
   onDelete,
+  onOpen,
 }: {
   card: Card;
+  assignee?: OrgMember;
   dragging?: boolean;
   onDelete?: () => void;
+  onOpen?: () => void;
 }) {
+  // "Is this overdue?" depends on the clock and the timezone, which differ
+  // between the server render and the browser. Start neutral and colour it in
+  // after mount, so hydration always matches.
+  const [tone, setTone] = useState<DueTone>("upcoming");
+  useEffect(() => {
+    if (card.dueDate) setTone(dueTone(card.dueDate));
+  }, [card.dueDate]);
+
+  // A plain card stays plain: nothing renders unless it has been set.
+  const hasMeta = Boolean(card.description || card.dueDate || assignee);
+
   return (
     <div
       className={cn(
         "group/card relative rounded-lg border bg-card p-2.5 text-sm shadow-xs",
         dragging && "shadow-md",
+        onOpen && "cursor-pointer hover:border-ring/40",
       )}
+      onClick={onOpen}
     >
       <p className="pr-6 leading-snug break-words">{card.title}</p>
+
+      {hasMeta && (
+        <div className="mt-2 flex items-center gap-2">
+          {card.description && (
+            <AlignLeft
+              className="size-3.5 text-muted-foreground"
+              aria-label="Has a description"
+            />
+          )}
+          {card.dueDate && (
+            <Badge variant="outline" className={cn("px-1.5 py-0", DUE_STYLES[tone])}>
+              {formatDueDate(card.dueDate)}
+            </Badge>
+          )}
+          {assignee && (
+            <Avatar className="ml-auto size-5" title={assignee.name}>
+              <AvatarImage src={assignee.image ?? undefined} alt="" />
+              <AvatarFallback className="text-[0.55rem]">
+                {initialsOf(assignee.name)}
+              </AvatarFallback>
+            </Avatar>
+          )}
+        </div>
+      )}
 
       {onDelete && (
         <div className="absolute top-1 right-1 opacity-0 transition-opacity group-hover/card:opacity-100 focus-within:opacity-100">
@@ -41,6 +94,7 @@ export function CardFace({
                   size="icon-xs"
                   aria-label={`Actions for ${card.title}`}
                   onPointerDown={(e) => e.stopPropagation()}
+                  onClick={(e) => e.stopPropagation()}
                 >
                   <MoreHorizontal />
                 </Button>
@@ -59,7 +113,17 @@ export function CardFace({
   );
 }
 
-export function CardTile({ card, onDelete }: { card: Card; onDelete: () => void }) {
+export function CardTile({
+  card,
+  assignee,
+  onDelete,
+  onOpen,
+}: {
+  card: Card;
+  assignee?: OrgMember;
+  onDelete: () => void;
+  onOpen: () => void;
+}) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: card.id,
   });
@@ -73,7 +137,7 @@ export function CardTile({ card, onDelete }: { card: Card; onDelete: () => void 
       {...attributes}
       {...listeners}
     >
-      <CardFace card={card} onDelete={onDelete} />
+      <CardFace card={card} assignee={assignee} onDelete={onDelete} onOpen={onOpen} />
     </li>
   );
 }

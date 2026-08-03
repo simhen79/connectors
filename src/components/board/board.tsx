@@ -17,6 +17,7 @@ import { arrayMove, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import { toast } from "sonner";
 import { Plus } from "lucide-react";
 import type { BoardList } from "@/lib/board";
+import type { OrgMember } from "@/lib/members";
 import type { Card } from "@/lib/db/schema";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -40,6 +41,7 @@ import {
 } from "@/app/(app)/board/actions";
 import { ListColumn } from "./list-column";
 import { CardFace } from "./card-tile";
+import { CardDialog } from "./card-dialog";
 
 function findListIdByCard(lists: BoardList[], cardId: string): string | undefined {
   return lists.find((l) => l.cards.some((c) => c.id === cardId))?.id;
@@ -54,9 +56,11 @@ function findCard(lists: BoardList[], cardId: string): Card | undefined {
 
 export function Board({
   lists: serverLists,
+  members,
   canManageLists,
 }: {
   lists: BoardList[];
+  members: OrgMember[];
   canManageLists: boolean;
 }) {
   // Local state gives instant feedback while dragging; the server stays the
@@ -72,6 +76,13 @@ export function Board({
   const [addingList, setAddingList] = useState(false);
   const [listDraft, setListDraft] = useState("");
   const [pendingDelete, setPendingDelete] = useState<BoardList | null>(null);
+
+  // One dialog driven by id, rather than mounting a dialog per card.
+  const [openCardId, setOpenCardId] = useState<string | null>(null);
+  const openCard = openCardId ? findCard(lists, openCardId) : undefined;
+  const openCardList = openCardId
+    ? lists.find((l) => l.cards.some((c) => c.id === openCardId))
+    : undefined;
 
   const sensors = useSensors(
     // Without a distance threshold a click to open a card registers as a drag.
@@ -262,9 +273,11 @@ export function Board({
             <ListColumn
               key={list.id}
               list={list}
+              members={members}
               canManageLists={canManageLists}
               onAddCard={handleAddCard}
               onDeleteCard={handleDeleteCard}
+              onOpenCard={setOpenCardId}
               onRenameList={handleRenameList}
               onDeleteList={requestDeleteList}
             />
@@ -322,11 +335,23 @@ export function Board({
         <DragOverlay>
           {activeCard ? (
             <div className="w-[264px] rotate-2">
-              <CardFace card={activeCard} dragging />
+              <CardFace
+                card={activeCard}
+                assignee={members.find((m) => m.userId === activeCard.assigneeId)}
+                dragging
+              />
             </div>
           ) : null}
         </DragOverlay>
       </DndContext>
+
+      <CardDialog
+        card={openCard ?? null}
+        listName={openCardList?.name ?? ""}
+        members={members}
+        onClose={() => setOpenCardId(null)}
+        onDelete={handleDeleteCard}
+      />
 
       <AlertDialog open={pendingDelete !== null} onOpenChange={(open) => !open && setPendingDelete(null)}>
         <AlertDialogContent>
