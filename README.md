@@ -1,36 +1,111 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Lanes
 
-## Getting Started
+A shared Kanban board for your team. Create an organisation, invite people with a
+link, and move work across the board together.
 
-First, run the development server:
+One board per organisation — the org *is* the board. There is no board picker to
+explain, and switching orgs switches the board.
+
+## Running it
+
+Docker Desktop needs to be running.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+pnpm install
+pnpm db:up        # Postgres 17 in Docker
+pnpm db:migrate   # apply the migrations in ./drizzle
+pnpm dev          # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Sign up, name your first organisation, and the board opens with To Do / Doing /
+Done already in place.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Environment
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+`.env` at the project root:
 
-## Learn More
+| Key | What it's for | If it's missing |
+| --- | --- | --- |
+| `POSTGRES_URL` | Database connection. Matches `docker-compose.yml`. | The app still boots and says what to add. |
+| `BETTER_AUTH_SECRET` | Signs session cookies. Any 32 random bytes. | Same — a notice, not a stack trace. |
+| `BETTER_AUTH_URL` | Base URL for auth callbacks. | Defaults to `http://localhost:3000`. |
 
-To learn more about Next.js, take a look at the following resources:
+Generate a secret with:
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Invite URLs are built from `window.location.origin`, so there is no app-URL
+variable to keep in sync.
 
-## Deploy on Vercel
+## Scripts
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+| Script | Does |
+| --- | --- |
+| `pnpm dev` | Start the dev server |
+| `pnpm build` / `pnpm start` | Production build and serve |
+| `pnpm db:up` / `pnpm db:down` | Start / stop Postgres |
+| `pnpm db:generate` | Write a SQL migration into `drizzle/` from the schema |
+| `pnpm db:migrate` | Apply pending migrations |
+| `pnpm db:studio` | Browse the database |
+| `pnpm verify:board` | Check the ordering maths, tenancy guards and cascades against a real database |
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+**There is no `db:push`, deliberately.** `drizzle-kit push` diffs the schema
+straight onto the database and leaves no artefact, so the project gets no
+migration history and the first destructive diff drops a column silently. The
+cycle is always `db:generate` → read the SQL → `db:migrate`, and `drizzle/` is
+committed source code.
+
+## How it fits together
+
+```
+src/
+├── app/
+│   ├── (app)/           signed-in shell — layout.tsx does the session check
+│   │   ├── board/       page.tsx + actions.ts
+│   │   └── members/     page.tsx + actions.ts + invite-actions.ts
+│   ├── join/[token]/    invite acceptance — outside (app), works signed out
+│   ├── onboarding/      creates an organisation, seeds its starter lists
+│   ├── sign-in/ sign-up/
+│   └── page.tsx         landing page
+├── components/board/    Board, ListColumn, CardTile, CardDialog
+└── lib/
+    ├── authz.ts         requireOrg / requireRole / can — the security boundary
+    ├── board.ts         queries, tenancy guards, position writes
+    └── ordering.ts      position maths
+```
+
+**Authorization is server-side.** Every server action and every page that
+touches org data starts with `requireOrg()`. Hiding a button is a courtesy; the
+action rejecting the call is the boundary. Two rules every query obeys: lists
+are always filtered by the active org id, and cards are only ever reached
+through a list already proven to belong to that org.
+
+**Ordering.** `position` is a float and a drop is one `UPDATE` of one row — the
+midpoint between the card's new neighbours. Dropping repeatedly between the same
+two cards eventually exhausts float64, so `needsRebalance` catches the closing
+gap and rewrites that list's positions as clean multiples of 1000.
+
+**Roles** are Better Auth's three built-ins:
+
+| | Owner | Admin | Member |
+| --- | --- | --- | --- |
+| View board, create/edit/move/delete cards | ✅ | ✅ | ✅ |
+| Create/rename/delete lists | ✅ | ✅ | ❌ |
+| Generate & revoke invite links | ✅ | ✅ | ❌ |
+| Remove members, change roles | ✅ | ✅ | ❌ |
+| Rename or delete the organisation | ✅ | ❌ | ❌ |
+
+## Going to production
+
+Nothing in the code changes. Docker Compose is a local convenience: point
+`POSTGRES_URL` at a hosted Postgres and set `BETTER_AUTH_URL` to the deployed
+origin, both as environment variables on the host. Run `pnpm db:migrate` against
+that database once. You do not need to deploy a container for Postgres.
+
+## Not in version one
+
+Labels, comments, attachments, checklists, card archive, activity feed,
+real-time updates, email delivery, payments. Two people on one board see each
+other's changes on refresh, not live.

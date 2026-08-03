@@ -119,8 +119,10 @@ export function MembersTable({
           <TableBody>
             {members.map((m) => (
               <TableRow key={m.memberId}>
-                <TableCell>
-                  <div className="flex items-center gap-2.5">
+                {/* Table cells are nowrap by default, which pushes the actions
+                    off a 375px screen. Letting the name wrap keeps them on it. */}
+                <TableCell className="whitespace-normal">
+                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
                     <Avatar className="size-7">
                       <AvatarImage src={m.image ?? undefined} alt="" />
                       <AvatarFallback className="text-[0.65rem]">
@@ -176,6 +178,7 @@ export function MembersTable({
                       <Button
                         variant="ghost"
                         size="sm"
+                        className="px-2"
                         disabled={busy === m.memberId}
                         onClick={() => setPendingRemove(m)}
                       >

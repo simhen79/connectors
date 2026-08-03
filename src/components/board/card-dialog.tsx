@@ -108,7 +108,8 @@ export function CardDialog({
             <Input
               value={title}
               aria-label="Card title"
-              className="h-9 text-base font-medium"
+              // Right padding keeps the text clear of the dialog's close button.
+              className="h-9 pr-9 text-base font-medium"
               onChange={(e) => setTitle(e.target.value)}
               onBlur={saveTitle}
               onKeyDown={(e) => {

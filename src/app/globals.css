@@ -2,7 +2,13 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-@custom-variant dark (&:is(.dark *));
+/*
+ * Dark mode follows the operating system. shadcn's default is a `.dark` class
+ * driven by a theme provider, but Lanes has no light/dark toggle by design, and
+ * a media query means no provider, no flash of the wrong theme, and nothing to
+ * explain. Both `dark:` utilities and the variables below switch together.
+ */
+@custom-variant dark (@media (prefers-color-scheme: dark));
 
 @theme inline {
   --color-background: var(--background);
@@ -48,73 +54,85 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+/*
+ * Lanes' visual direction lives here and nowhere else: an indigo primary,
+ * cool rather than neutral greys, and a slightly tighter radius. Components
+ * only ever reference these variables — no one-off colours anywhere.
+ */
 :root {
   --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
+  --foreground: oklch(0.16 0.015 275);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
+  --card-foreground: oklch(0.16 0.015 275);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --popover-foreground: oklch(0.16 0.015 275);
+  --primary: oklch(0.55 0.22 275);
+  --primary-foreground: oklch(0.99 0.005 275);
+  --secondary: oklch(0.96 0.006 275);
+  --secondary-foreground: oklch(0.24 0.02 275);
+  --muted: oklch(0.965 0.005 275);
+  --muted-foreground: oklch(0.52 0.02 275);
+  --accent: oklch(0.955 0.012 275);
+  --accent-foreground: oklch(0.24 0.02 275);
+  --destructive: oklch(0.55 0.22 25);
+  --border: oklch(0.91 0.008 275);
+  --input: oklch(0.91 0.008 275);
+  --ring: oklch(0.55 0.22 275);
+  --chart-1: oklch(0.55 0.22 275);
+  --chart-2: oklch(0.65 0.16 240);
+  --chart-3: oklch(0.7 0.13 200);
+  --chart-4: oklch(0.6 0.17 310);
+  --chart-5: oklch(0.45 0.19 285);
+  --radius: 0.5rem;
+  --sidebar: oklch(0.98 0.005 275);
+  --sidebar-foreground: oklch(0.16 0.015 275);
+  --sidebar-primary: oklch(0.55 0.22 275);
+  --sidebar-primary-foreground: oklch(0.99 0.005 275);
+  --sidebar-accent: oklch(0.955 0.012 275);
+  --sidebar-accent-foreground: oklch(0.24 0.02 275);
+  --sidebar-border: oklch(0.91 0.008 275);
+  --sidebar-ring: oklch(0.55 0.22 275);
 }
 
-.dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+/*
+ * Both blocks are tuned deliberately: a primary that is legible on white and
+ * invisible on near-black is a bug users hit immediately, so dark mode lightens
+ * the indigo rather than reusing the light-mode value.
+ */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: oklch(0.16 0.015 275);
+    --foreground: oklch(0.97 0.005 275);
+    --card: oklch(0.21 0.018 275);
+    --card-foreground: oklch(0.97 0.005 275);
+    --popover: oklch(0.21 0.018 275);
+    --popover-foreground: oklch(0.97 0.005 275);
+    --primary: oklch(0.68 0.19 275);
+    --primary-foreground: oklch(0.16 0.02 275);
+    --secondary: oklch(0.27 0.02 275);
+    --secondary-foreground: oklch(0.97 0.005 275);
+    --muted: oklch(0.26 0.018 275);
+    --muted-foreground: oklch(0.71 0.02 275);
+    --accent: oklch(0.3 0.025 275);
+    --accent-foreground: oklch(0.97 0.005 275);
+    --destructive: oklch(0.7 0.19 22);
+    --border: oklch(1 0 0 / 12%);
+    --input: oklch(1 0 0 / 16%);
+    --ring: oklch(0.68 0.19 275);
+    --chart-1: oklch(0.68 0.19 275);
+    --chart-2: oklch(0.72 0.15 240);
+    --chart-3: oklch(0.76 0.12 200);
+    --chart-4: oklch(0.7 0.16 310);
+    --chart-5: oklch(0.6 0.18 285);
+    --sidebar: oklch(0.21 0.018 275);
+    --sidebar-foreground: oklch(0.97 0.005 275);
+    --sidebar-primary: oklch(0.68 0.19 275);
+    --sidebar-primary-foreground: oklch(0.16 0.02 275);
+    --sidebar-accent: oklch(0.3 0.025 275);
+    --sidebar-accent-foreground: oklch(0.97 0.005 275);
+    --sidebar-border: oklch(1 0 0 / 12%);
+    --sidebar-ring: oklch(0.68 0.19 275);
+  }
 }
 
 @layer base {
