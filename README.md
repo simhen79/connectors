@@ -44,7 +44,8 @@ variable to keep in sync.
 | Script | Does |
 | --- | --- |
 | `pnpm dev` | Start the dev server |
-| `pnpm build` / `pnpm start` | Production build and serve |
+| `pnpm build` | Apply pending migrations, then build. Needs a reachable database |
+| `pnpm start` | Serve the production build |
 | `pnpm db:up` / `pnpm db:down` | Start / stop Postgres |
 | `pnpm db:generate` | Write a SQL migration into `drizzle/` from the schema |
 | `pnpm db:migrate` | Apply pending migrations |
@@ -126,42 +127,55 @@ falls back to `VERCEL_URL`, so each preview signs in against its own hostname.
 Set it explicitly in Production so a custom domain is used rather than the
 `*.vercel.app` one.
 
-**3. Run the migrations against that database — this is the step people miss.**
-Vercel does not run them for you, and the build deliberately doesn't either: a
-build step that migrates races itself the moment two deploys overlap. Skip this
-and the app deploys fine, then fails on the first sign-in with
-`relation "user" does not exist` (Postgres error `42P01`), because the database
-is reachable but empty.
+**3. Migrations run themselves on deploy.** The `build` script is
+`pnpm db:migrate && next build`, and Vercel runs your build script, so every
+deployment applies any pending migration before the app is built. Nothing to
+click, and no way to ship code whose migration you forgot to run.
 
-Run it from your machine, pointing at the hosted database. Use the **direct**,
-non-pooled connection string here — poolers in transaction mode break the DDL
-and advisory locks that migrations rely on:
+Add one more environment variable for it:
+
+| Key | Value |
+| --- | --- |
+| `POSTGRES_MIGRATE_URL` | The **direct**, non-pooled connection string |
+
+Migrations need a direct connection — poolers in transaction mode don't support
+the session-level locks and DDL they rely on — while the running app wants the
+pooled one. `drizzle.config.ts` prefers `POSTGRES_MIGRATE_URL` and falls back to
+`POSTGRES_URL`, which is why local development needs no extra setup.
+
+Three consequences worth knowing:
+
+- **A failed migration fails the deploy.** That is the point: you get a red
+  build instead of a live app hitting `relation "user" does not exist`. It also
+  means a database that is unreachable at build time blocks deploys.
+- **Preview deployments migrate whatever database their variables point at.**
+  Scope `POSTGRES_MIGRATE_URL` to Production only, or give previews their own
+  database — otherwise a branch with a new migration reshapes production before
+  it is merged.
+- **Rolling back a deployment does not roll back its migration.** Additive
+  migrations are safe; if you ever generate a destructive one, expect the
+  previous version to break when it is rolled back onto the new schema.
+
+To run migrations by hand instead — the first time, or to check what a
+deployment will do — point the variable at the hosted database in your shell.
+It wins over `.env`, so your local database is untouched:
 
 ```powershell
 # PowerShell
-$env:POSTGRES_URL="postgresql://…direct-connection-string…"; pnpm db:migrate
+$env:POSTGRES_MIGRATE_URL="postgresql://…direct-connection-string…"; pnpm db:migrate
 ```
 
 ```bash
 # bash / zsh
-POSTGRES_URL="postgresql://…direct-connection-string…" pnpm db:migrate
+POSTGRES_MIGRATE_URL="postgresql://…direct-connection-string…" pnpm db:migrate
 ```
 
-The variable set in the shell wins over `.env`, so this does not touch your
-local database. Do it before the first deploy, and again after any deploy that
-adds a migration.
+Swap `db:migrate` for `db:studio` to look at the result. You should see `user`,
+`session`, `account`, `verification`, `organization`, `member`, `invitation`,
+`list`, `card` and `invite_link`.
 
-Verify it worked:
-
-```powershell
-$env:POSTGRES_URL="postgresql://…direct-connection-string…"; pnpm db:studio
-```
-
-You should see `user`, `session`, `account`, `verification`, `organization`,
-`member`, `invitation`, `list`, `card` and `invite_link`.
-
-**4. Deploy.** No build-time database access is needed — every page is rendered
-per request, so a build with no reachable database still succeeds.
+**4. Deploy.** No page is prerendered — everything is rendered per request — so
+the only build-time database access is the migration step above.
 
 If you set the environment variables *after* the first deploy, redeploy. Nothing
 is baked into static HTML, but the running instances only pick up new variables
