@@ -49,7 +49,7 @@ export const auth = betterAuth({
       allowUnauthenticatedClientRegistration: true,
       clientRegistrationDefaultScopes: [...OAUTH_SCOPES],
       /**
-       * RFC 8707 audience binding: Claude asks for `resource=<the /mcp URL>`
+       * RFC 8707 audience binding: Claude asks for `resource=<the /mcp-server URL>`
        * and the token comes back stamped with that audience. Without this the
        * token endpoint rejects the resource it has never heard of, and with it
        * a token minted for this app can't be replayed against a different one.

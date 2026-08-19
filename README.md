@@ -102,7 +102,7 @@ gap and rewrites that list's positions as clean multiples of 1000.
 
 ## The MCP server / Claude connector
 
-The app is also a remote MCP server at **`https://<your-domain>/mcp`**. Paste that
+The app is also a remote MCP server at **`https://<your-domain>/mcp-server`**. Paste that
 URL into Claude as a custom connector and it handles the rest: it registers
 itself, sends you here to sign in and approve, and comes back with a token.
 
@@ -115,8 +115,8 @@ cannot delete a list, for the same reason a member cannot.
 
 | Path | What it is |
 | --- | --- |
-| `/mcp` | The MCP endpoint. Streamable HTTP, stateless JSON. Answers an unauthenticated call with `401` + `WWW-Authenticate`, which is how a client discovers where to log in. |
-| `/.well-known/oauth-protected-resource/mcp` | RFC 9728. Says which authorization server guards `/mcp`. |
+| `/mcp-server` | The MCP endpoint. Streamable HTTP, stateless JSON. Answers an unauthenticated call with `401` + `WWW-Authenticate`, which is how a client discovers where to log in. |
+| `/.well-known/oauth-protected-resource/mcp-server` | RFC 9728. Says which authorization server guards `/mcp-server`. |
 | `/.well-known/oauth-authorization-server/api/auth` | RFC 8414. Better Auth serves the same document under `/api/auth/…`; this is the path-inserted form a spec-compliant client tries first. |
 | `/consent` | Where a human approves the request. |
 | `/settings/connections` | Every connected client, and the button that cuts one off. |
@@ -139,8 +139,8 @@ says so in red if you forget.
 npx @modelcontextprotocol/inspector
 ```
 
-Point it at `https://<your-domain>/mcp`, pick OAuth, and it will walk the same
-flow. Locally, `http://localhost:3000/mcp` works too.
+Point it at `https://<your-domain>/mcp-server`, pick OAuth, and it will walk the
+same flow. Locally, `http://localhost:3000/mcp-server` works too.
 
 ### Disconnecting
 

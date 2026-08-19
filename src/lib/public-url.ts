@@ -29,7 +29,7 @@ export function publicOrigin(request: Request): string {
  * therefore not accepted by the MCP server unless it was asked for by name.
  */
 export function mcpResource(origin: string): string {
-  return `${origin}/mcp`;
+  return `${origin}/mcp-server`;
 }
 
 /**

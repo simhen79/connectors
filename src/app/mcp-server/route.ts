@@ -8,7 +8,7 @@ import { authIssuer, configuredOrigin, mcpResource, publicOrigin } from "@/lib/p
 export const dynamic = "force-dynamic";
 
 /**
- * The MCP endpoint: `https://<your domain>/mcp`.
+ * The MCP endpoint: `https://<your domain>/mcp-server`.
  *
  * This is the URL a user pastes into Claude, and — because RFC 8707 binds a
  * token to the resource it was issued for — it is also the audience every
@@ -61,7 +61,7 @@ async function handle(request: Request): Promise<Response> {
   /**
    * Verifies the token against the JWKS this app publishes, and — on failure —
    * answers 401 with
-   * `WWW-Authenticate: Bearer resource_metadata="…/.well-known/oauth-protected-resource/mcp"`.
+   * `WWW-Authenticate: Bearer resource_metadata="…/.well-known/oauth-protected-resource/mcp-server"`.
    *
    * That header is the whole handshake: it is how a client that has never seen
    * this server discovers where to authenticate. Answering an unauthenticated

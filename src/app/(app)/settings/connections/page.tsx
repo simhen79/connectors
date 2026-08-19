@@ -23,7 +23,7 @@ export default async function ConnectionsSettingsPage() {
         // Falls back to a placeholder rather than the browser's origin: the
         // endpoint people need is the deployed one, and on localhost the
         // browser's origin is the wrong answer to copy into Claude.
-        mcpUrl={configuredOrigin ? `${configuredOrigin}/mcp` : "https://<your-domain>/mcp"}
+        mcpUrl={configuredOrigin ? `${configuredOrigin}/mcp-server` : "https://<your-domain>/mcp-server"}
         stable={hasStablePublicUrl}
       />
     </main>
